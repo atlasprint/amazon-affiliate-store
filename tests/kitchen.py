@@ -10,6 +10,19 @@ with sync_playwright() as pw:
   p.goto(Path('index.html').resolve().as_uri())
   assert p.locator('#list button:disabled').count()==7
   assert p.locator('a[href*="amazon.com/s?"]').count()==0
+  for item in p.evaluate("products.map(({id,name}) => ({id,name}))"):
+   hot=p.locator('#'+item['id'])
+   hot.scroll_into_view_if_needed()
+   hot.focus()
+   hot.press('Enter')
+   assert p.locator('#card').is_visible()
+   assert p.locator('#name').inner_text()==item['name']
+   assert p.locator('#buy button:disabled').count()==1
+   assert hot.get_attribute('aria-expanded')=='true'
+   p.keyboard.press('Escape')
+   assert p.locator('#card').is_hidden()
+   assert hot.get_attribute('aria-expanded')=='false'
+  p.reload()
   p.screenshot(path=f'Kitchen-{width}.png')
   p.goto(p.url+'#edit')
   p.locator('input[type=url]').first.fill('https://example.org/test?tag=sample')
