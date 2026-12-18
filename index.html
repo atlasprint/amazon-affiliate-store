@@ -9,7 +9,7 @@
 <script>
 // EDIT PRODUCTS HERE. Match id to a hotspot. Prices are numeric USD.
 // Empty image uses a crop from the kitchen photo. Supply an image URL or data URI to override.
-// Replace sample Amazon search links with your own complete HTTPS affiliate URLs.
+// Only show offers with a configured HTTPS URL.
 const products = [
  {id:'coffee',name:'Espresso Machine',price:249,description:'Pull a double shot and steam silky milk with a compact café-style machine.',image:'',affiliateUrl:''},
  {id:'mixer',name:'Stand Mixer',price:329,description:'A five-quart steel bowl and ten speeds for everything from meringue to brioche.',image:'',affiliateUrl:''},
@@ -207,10 +207,23 @@ function thumbnail(p){
  const photo=document.createElementNS(scene.namespaceURI,'use');
  photo.setAttribute('href','#photo');svg.append(photo);return svg;
 }
+function validOffer(value){
+ try{
+  const url=new URL(value);
+  return url.protocol==='https:' && !url.username && !url.password && /^https:\/\//i.test(value);
+ }catch{return false}
+}
 function action(p){
- const linked=/^https:\/\//i.test(p.affiliateUrl);
- const a=el('a',linked?'View offer':'Explore on Amazon','action');
- a.href=linked?p.affiliateUrl:'https://www.amazon.com/s?k='+encodeURIComponent(p.name);
+ if(!validOffer(p.affiliateUrl)){
+  const button=el('button','Offer unavailable','action');
+  button.disabled=true;
+  button.style.opacity='.7';
+  button.style.cursor='default';
+  button.setAttribute('aria-label','Offer unavailable — '+p.name);
+  return button;
+ }
+ const a=el('a','View offer','action');
+ a.href=p.affiliateUrl;
  a.target='_blank';a.rel='sponsored noopener noreferrer';
  a.setAttribute('aria-label',a.textContent+' — '+p.name);return a;
 }
@@ -313,7 +326,7 @@ window.addEventListener('scroll',()=>{if(current)position()},{passive:true});
 const editor=$('editor');
 function edit(){
  if(location.hash!=='#edit')return;
- editor.replaceChildren(el('h2','Edit kitchen'),el('p','Enter USD prices and complete HTTPS affiliate links. Blank links open Amazon search. Save the new file and reopen it to preview changes.'));
+ editor.replaceChildren(el('h2','Edit kitchen'),el('p','Enter USD prices and complete HTTPS affiliate links. Blank links disable the corresponding offer. Save the new file and reopen it to preview changes.'));
  for(const p of products){
  const field=el('fieldset');field.append(el('legend',p.name));
  for(const key of ['name','description','price','affiliateUrl']){
@@ -335,7 +348,9 @@ editor.onsubmit=e=>{
  for(const key of ['name','description','price','affiliateUrl'])item[key]=data.get(p.id+key).trim();
  item.price=Number(item.price);return item
  });
- for(const p of updated)if(p.affiliateUrl)try{new URL(p.affiliateUrl)}catch{alert('Check URL for '+p.name);return}
+ for(const p of updated)if(p.affiliateUrl&&!validOffer(p.affiliateUrl)){alert('Check URL for '+p.name);return}
+ const missing=updated.filter(p=>!p.affiliateUrl);
+ if(missing.length&&!confirm('Offers without links will be disabled: '+missing.map(p=>p.name).join(', ')+'. Download preview anyway?'))return;
  const html=original.replace(/const products = \[[\s\S]*?\];/,()=> 'const products = '+JSON.stringify(updated,null,2).replaceAll('<','\\u003c')+';');
  const a=el('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='kitchen.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 };
