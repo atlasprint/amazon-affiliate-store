@@ -2,6 +2,9 @@ name: Kitchen preview
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -19,3 +22,8 @@ jobs:
         with:
           name: kitchen-preview
           path: Kitchen-*.png
+      - name: Record validation status
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+        run: echo "Kitchen cards, Escape and offline export — $RESULT" >> "$GITHUB_STEP_SUMMARY"
