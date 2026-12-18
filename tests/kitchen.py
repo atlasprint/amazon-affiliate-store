@@ -1,0 +1,25 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path='/usr/bin/google-chrome')
+ for width,height in [(390,844),(1440,900)]:
+  p=b.new_page(viewport={'width':width,'height':height})
+  errors=[]
+  p.on('pageerror',lambda e: errors.append(str(e)))
+  p.set_default_timeout(7000)
+  p.goto(Path('index.html').resolve().as_uri())
+  assert p.locator('#list button:disabled').count()==7
+  assert p.locator('a[href*="amazon.com/s?"]').count()==0
+  p.screenshot(path=f'Kitchen-{width}.png')
+  p.goto(p.url+'#edit')
+  p.locator('input[type=url]').first.fill('https://example.org/test?tag=sample')
+  p.on('dialog',lambda d:d.accept())
+  with p.expect_download(timeout=5000) as d:
+   p.locator('button',has_text='Download HTML').click()
+  d.value.save_as('tmp-test.html')
+  p.goto(Path('tmp-test.html').resolve().as_uri())
+  assert p.locator('#list button:disabled').count()==6
+  assert p.locator('#list a.action').get_attribute('href')=='https://example.org/test?tag=sample'
+  assert not errors,errors
+  print(width,'PASS')
+ b.close()
