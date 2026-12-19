@@ -30,9 +30,17 @@ with sync_playwright() as pw:
   with p.expect_download(timeout=5000) as d:
    p.locator('button',has_text='Download HTML').click()
   d.value.save_as('tmp-test.html')
+  external=[]
+  p.on('request',lambda req:external.append(req.url) if req.url.startswith(('https:', 'http:')) else None)
+  p.context.set_offline(True)
   p.goto(Path('tmp-test.html').resolve().as_uri())
   assert p.locator('#list button:disabled').count()==6
   assert p.locator('#list a.action').get_attribute('href')=='https://example.org/test?tag=sample'
+  link=p.locator('#list a.action')
+  assert link.count()==1 and link.get_attribute('target')=='_blank'
+  assert {'sponsored','noopener','noreferrer'} <= set(link.get_attribute('rel').split())
+  assert not external,external
   assert not errors,errors
+  p.close()
   print(width,'PASS')
  b.close()
