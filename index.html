@@ -246,7 +246,12 @@ function layout(){
  $('next').disabled=pan.scrollLeft+pan.clientWidth>=pan.scrollWidth-2;
  position();
 }
-pan.onscroll=layout;
+let layoutFrame=0;
+function scheduleLayout(){
+ if(layoutFrame)return;
+ layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;layout()});
+}
+pan.onscroll=scheduleLayout;
 for(const id of ['prev','next']){
  $(id).onclick=()=>pan.scrollBy({left:(id==='prev'?-1:1)*pan.clientWidth*.78,behavior:reduced.matches?'instant':'smooth'});
 }
@@ -320,8 +325,8 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('focusin',e=>{
  if(current&&!card.contains(e.target)&&!current.contains(e.target))closeCard();
 });
-window.addEventListener('resize',layout);
-window.addEventListener('scroll',()=>{if(current)position()},{passive:true});
+window.addEventListener('resize',scheduleLayout);
+window.addEventListener('scroll',()=>{if(current&&!sheet.matches)scheduleLayout()},{passive:true});
 
 const editor=$('editor');
 function edit(){
