@@ -3,11 +3,12 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/google-chrome')
  for width,height in [(390,844),(1440,900)]:
-  p=b.new_page(viewport={'width':width,'height':height})
+  p=b.new_page(has_touch=True,viewport={'width':width,'height':height})
   errors=[]
   p.on('pageerror',lambda e: errors.append(str(e)))
   p.set_default_timeout(7000)
   p.goto(Path('index.html').resolve().as_uri())
+  print(width, 'load ms', p.evaluate("performance.getEntriesByType('navigation')[0].duration"))
   assert p.locator('#list button:disabled').count()==7
   assert p.locator('a[href*="amazon.com/s?"]').count()==0
   for item in p.evaluate("products.map(({id,name}) => ({id,name}))"):
@@ -39,6 +40,14 @@ with sync_playwright() as pw:
   link=p.locator('#list a.action')
   assert link.count()==1 and link.get_attribute('target')=='_blank'
   assert {'sponsored','noopener','noreferrer'} <= set(link.get_attribute('rel').split())
+  first=p.evaluate("products[0].id")
+  hot=p.locator('#'+first)
+  hot.tap()
+  p.locator('#card').wait_for(state='visible')
+  assert p.locator('#buy a').get_attribute('href')==link.get_attribute('href')
+  p.keyboard.press('Escape')
+  p.locator('#card').wait_for(state='hidden')
+  print(width,'PASS offline touch')
   assert not external,external
   assert not errors,errors
   p.close()
