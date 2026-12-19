@@ -40,13 +40,15 @@ with sync_playwright() as pw:
   link=p.locator('#list a.action')
   assert link.count()==1 and link.get_attribute('target')=='_blank'
   assert {'sponsored','noopener','noreferrer'} <= set(link.get_attribute('rel').split())
-  first=p.evaluate("products[0].id")
-  hot=p.locator('#'+first)
-  hot.tap()
-  p.locator('#card').wait_for(state='visible')
-  assert p.locator('#buy a').get_attribute('href')==link.get_attribute('href')
-  p.keyboard.press('Escape')
-  p.locator('#card').wait_for(state='hidden')
+  for i,item in enumerate(p.evaluate("products.map(({id,name}) => ({id,name}))")):
+   # Clipped <use> spans the entire photo. Tap the visible SVG marker.
+   p.locator('#'+item['id']+' .dot').tap()
+   p.locator('#card').wait_for(state='visible')
+   assert p.locator('#name').inner_text()==item['name']
+   if i==0:
+    assert p.locator('#buy a').get_attribute('href')==link.get_attribute('href')
+   p.keyboard.press('Escape')
+   p.locator('#card').wait_for(state='hidden')
   print(width,'PASS offline touch')
   assert not external,external
   assert not errors,errors
